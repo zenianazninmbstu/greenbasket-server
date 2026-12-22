@@ -1,8 +1,41 @@
 
 import { Request, Response } from "express";
 import mongoose from "mongoose";
-import Order from "../models/order.model";
+import Order, {
+  IOrderItem,
+  IStoreOrder,
+  OrderStatus,
+} from "../models/order.model";
 import Product from "../models/product.model";
+
+const getStoreSubtotals = (items: IOrderItem[]) => {
+  const totals = new Map<string, number>();
+
+  for (const item of items) {
+    const storeId = item.store.toString();
+    const amount = item.price * item.quantity;
+
+    totals.set(storeId, (totals.get(storeId) || 0) + amount);
+  }
+
+  return totals;
+};
+
+const getOverallStatus = (statuses: OrderStatus[]): OrderStatus => {
+  if (statuses.every((status) => status === "delivered")) {
+    return "delivered";
+  }
+
+  if (statuses.every((status) => status === "cancelled")) {
+    return "cancelled";
+  }
+
+  if (statuses.includes("shipped")) return "shipped";
+  if (statuses.includes("processing")) return "processing";
+  if (statuses.includes("confirmed")) return "confirmed";
+
+  return "pending";
+};
 
 export const createOrder = async (req: Request, res: Response) => {
   try {
@@ -17,13 +50,15 @@ export const createOrder = async (req: Request, res: Response) => {
     } = req.body;
 
     const customer = res.locals.user;
+    console.log("ORDER CUSTOMER:", customer);
 
     if (
-      !items?.length ||
-      !deliveryAddress ||
-      !phone ||
-      !city ||
-      !postalCode
+      !Array.isArray(items) ||
+      !items.length ||
+      !deliveryAddress?.trim() ||
+      !phone?.trim() ||
+      !city?.trim() ||
+      !postalCode?.trim()
     ) {
       return res.status(400).json({
         success: false,
@@ -44,7 +79,7 @@ export const createOrder = async (req: Request, res: Response) => {
       let createdOrder: any;
 
       await session.withTransaction(async () => {
-        const orderItems = [];
+        const orderItems: IOrderItem[] = [];
         let subtotal = 0;
 
         for (const item of items) {
@@ -67,7 +102,9 @@ export const createOrder = async (req: Request, res: Response) => {
           );
 
           if (!product) {
-            throw new Error("Product unavailable or insufficient stock");
+            throw new Error(
+              "Product unavailable or insufficient stock"
+            );
           }
 
           const price = product.price;
@@ -84,19 +121,30 @@ export const createOrder = async (req: Request, res: Response) => {
           });
         }
 
+        const storeTotals = getStoreSubtotals(orderItems);
+
+        const storeOrders = Array.from(storeTotals.entries()).map(
+          ([storeId, storeSubtotal]) => ({
+            store: new mongoose.Types.ObjectId(storeId),
+            status: "pending" as OrderStatus,
+            subtotal: storeSubtotal,
+          })
+        );
+
         const deliveryFee = 60;
         const total = subtotal + deliveryFee;
 
         const orders = await Order.create(
           [
             {
-              customer: customer._id,
+             customer: customer.id,
               items: orderItems,
-              deliveryAddress,
-              phone,
-              city,
-              postalCode,
-              notes,
+              storeOrders,
+              deliveryAddress: deliveryAddress.trim(),
+              phone: phone.trim(),
+              city: city.trim(),
+              postalCode: postalCode.trim(),
+              notes: notes?.trim() || "",
               paymentMethod,
               paymentStatus: "pending",
               status: "pending",
@@ -130,39 +178,89 @@ export const createOrder = async (req: Request, res: Response) => {
 export const getMyOrders = async (req: Request, res: Response) => {
   try {
     const orders = await Order.find({
-      customer: res.locals.user._id,
+      customer: res.locals.user.id,
     }).sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
       orders,
     });
-  } catch {
+  } catch (error) {
+    console.error("GET MY ORDERS ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to fetch orders",
     });
   }
 };
+
 
 export const getAllOrders = async (req: Request, res: Response) => {
   try {
     const user = res.locals.user;
 
-    const filter =
-      user.role === "admin"
-        ? {}
-        : { "items.store": user._id };
+    if (user.role === "admin") {
+      const orders = await Order.find({})
+        .populate("customer", "name email")
+        .sort({ createdAt: -1 });
 
-    const orders = await Order.find(filter)
+      return res.status(200).json({
+        success: true,
+        orders,
+      });
+    }
+
+    const managerId = user.id;
+
+    const allOrders = await Order.find({
+      "items.store": managerId,
+    })
       .populate("customer", "name email")
       .sort({ createdAt: -1 });
 
+    const managerOrders = allOrders
+      .map((order) => {
+        const ownItems = order.items.filter(
+          (item: IOrderItem) =>
+            item.store.toString() === managerId.toString()
+        );
+
+        if (!ownItems.length) return null;
+
+        const ownSubtotal = ownItems.reduce(
+          (sum: number, item: IOrderItem) =>
+            sum + item.price * item.quantity,
+          0
+        );
+
+        const savedStoreOrder = order.storeOrders.find(
+          (storeOrder: IStoreOrder) =>
+            storeOrder.store.toString() === managerId.toString()
+        );
+
+        const ownStatus = savedStoreOrder?.status || order.status;
+
+        return {
+          ...order.toObject(),
+          items: ownItems,
+          storeOrders: savedStoreOrder ? [savedStoreOrder] : [],
+          subtotal: ownSubtotal,
+          deliveryFee: 0,
+          total: ownSubtotal,
+          status: ownStatus,
+          storeStatus: ownStatus,
+        };
+      })
+      .filter(Boolean);
+
     return res.status(200).json({
       success: true,
-      orders,
+      orders: managerOrders,
     });
-  } catch {
+  } catch (error) {
+    console.error("GET ALL ORDERS ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to fetch orders",
@@ -170,12 +268,15 @@ export const getAllOrders = async (req: Request, res: Response) => {
   }
 };
 
+
+
 export const updateOrderStatus = async (req: Request, res: Response) => {
   try {
     const { status } = req.body;
     const user = res.locals.user;
+    const managerId = user.id;
 
-    const allowedStatuses = [
+    const allowedStatuses: OrderStatus[] = [
       "confirmed",
       "processing",
       "shipped",
@@ -190,13 +291,21 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
       });
     }
 
-    const filter: any = { _id: req.params.id };
+    const orderId = String(req.params.id);
 
-    if (user.role !== "admin") {
-      filter["items.store"] = user._id;
+    if (!mongoose.Types.ObjectId.isValid(orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID",
+      });
     }
 
-    const order = await Order.findOne(filter);
+    const order = await Order.findOne({
+      _id: orderId,
+      ...(user.role === "admin"
+        ? {}
+        : { "items.store": managerId }),
+    });
 
     if (!order) {
       return res.status(404).json({
@@ -205,7 +314,43 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
       });
     }
 
-    order.status = status;
+    if (user.role === "admin") {
+      order.status = status;
+
+      order.storeOrders.forEach((storeOrder: IStoreOrder) => {
+        storeOrder.status = status;
+      });
+    } else {
+      if (!order.storeOrders.length) {
+        const storeTotals = getStoreSubtotals(order.items);
+
+        order.storeOrders = Array.from(storeTotals.entries()).map(
+          ([storeId, storeSubtotal]) => ({
+            store: new mongoose.Types.ObjectId(storeId),
+            status: order.status,
+            subtotal: storeSubtotal,
+          })
+        ) as any;
+      }
+
+      const storeOrder = order.storeOrders.find(
+        (entry: IStoreOrder) =>
+          entry.store.toString() === managerId.toString()
+      );
+
+      if (!storeOrder) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot manage another store's order",
+        });
+      }
+
+      storeOrder.status = status;
+
+      order.status = getOverallStatus(
+        order.storeOrders.map((entry: IStoreOrder) => entry.status)
+      );
+    }
 
     await order.save();
 
@@ -214,10 +359,12 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
       message: "Order status updated",
       order,
     });
-  } catch {
+  } catch (error: any) {
+    console.error("UPDATE ORDER STATUS ERROR:", error);
+
     return res.status(500).json({
       success: false,
-      message: "Failed to update order status",
+      message: error.message || "Failed to update order status",
     });
   }
 };

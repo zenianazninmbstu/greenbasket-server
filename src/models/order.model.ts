@@ -21,9 +21,16 @@ export interface IOrderItem {
   quantity: number;
 }
 
+export interface IStoreOrder {
+  store: Types.ObjectId;
+  status: OrderStatus;
+  subtotal: number;
+}
+
 export interface IOrder extends Document {
   customer: Types.ObjectId;
   items: IOrderItem[];
+  storeOrders: IStoreOrder[];
   deliveryAddress: string;
   phone: string;
   city: string;
@@ -58,6 +65,34 @@ const orderItemSchema = new Schema<IOrderItem>(
   { _id: false }
 );
 
+const storeOrderSchema = new Schema<IStoreOrder>(
+  {
+    store: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    status: {
+      type: String,
+      enum: [
+        "pending",
+        "confirmed",
+        "processing",
+        "shipped",
+        "delivered",
+        "cancelled",
+      ],
+      default: "pending",
+    },
+    subtotal: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+  },
+  { _id: false }
+);
+
 const orderSchema = new Schema<IOrder>(
   {
     customer: {
@@ -72,6 +107,10 @@ const orderSchema = new Schema<IOrder>(
         validator: (items: IOrderItem[]) => items.length > 0,
         message: "An order must contain at least one product",
       },
+    },
+    storeOrders: {
+      type: [storeOrderSchema],
+      default: [],
     },
     deliveryAddress: { type: String, required: true },
     phone: { type: String, required: true },
@@ -109,6 +148,7 @@ const orderSchema = new Schema<IOrder>(
 
 orderSchema.index({ customer: 1, createdAt: -1 });
 orderSchema.index({ "items.store": 1, createdAt: -1 });
+orderSchema.index({ "storeOrders.store": 1, createdAt: -1 });
 
 const Order =
   mongoose.models.Order || mongoose.model<IOrder>("Order", orderSchema);

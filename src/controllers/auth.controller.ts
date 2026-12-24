@@ -143,3 +143,72 @@ export const login = async (req: Request, res: Response) => {
     });
   }
 };
+
+
+export const getAllStoreManagers = async (_req: Request, res: Response) => {
+  try {
+    const managers = await User.find({ role: "store_manager" })
+      .select("-password")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      managers,
+    });
+  } catch (error) {
+    console.error("Get store managers error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch store managers",
+    });
+  }
+};
+
+export const updateStoreManagerStatus = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const { isBlocked } = req.body;
+
+    if (typeof isBlocked !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "A valid account status is required",
+      });
+    }
+
+    const manager = await User.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        role: "store_manager",
+      },
+      { isBlocked },
+      { new: true, runValidators: true }
+    ).select("-password");
+
+    if (!manager) {
+      return res.status(404).json({
+        success: false,
+        message: "Store manager not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: isBlocked
+        ? "Store manager account deactivated successfully"
+        : "Store manager account activated successfully",
+      manager,
+    });
+  } catch (error) {
+    console.error("Update manager status error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update manager account status",
+    });
+  }
+};
+

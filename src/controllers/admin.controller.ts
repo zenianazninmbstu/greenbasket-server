@@ -9,14 +9,27 @@ export const getAdminStats = async (_req: Request, res: Response) => {
     const [
       totalCustomers,
       totalManagers,
+      totalStores,
       totalProducts,
       totalOrders,
+      pendingOrders,
+      deliveredOrders,
       revenueResult,
     ] = await Promise.all([
       User.countDocuments({ role: "customer" }),
+
       User.countDocuments({ role: "store_manager" }),
+
+      Product.distinct("store").then((stores) => stores.length),
+
       Product.countDocuments(),
+
       Order.countDocuments(),
+
+      Order.countDocuments({ status: "pending" }),
+
+      Order.countDocuments({ status: "delivered" }),
+
       Order.aggregate([
         { $match: { paymentStatus: "paid" } },
         {
@@ -33,9 +46,13 @@ export const getAdminStats = async (_req: Request, res: Response) => {
     return res.status(200).json({
       success: true,
       stats: {
-        totalUsers: totalCustomers + totalManagers,
+        totalCustomers,
+        totalManagers,
+        totalStores,
         totalProducts,
         totalOrders,
+        pendingOrders,
+        deliveredOrders,
         totalRevenue,
       },
     });

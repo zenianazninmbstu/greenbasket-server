@@ -1,6 +1,12 @@
 
 import { Router } from "express";
-import { register, login } from "../controllers/auth.controller";
+import {
+  register,
+  login,
+  getAllStoreManagers,
+  updateStoreManagerStatus,
+} from "../controllers/auth.controller";
+
 import {
   verifyToken,
   authorizeRoles,
@@ -28,6 +34,22 @@ router.get(
       message: "Admin access granted",
     });
   }
+);
+
+// Admin: Get all store managers
+router.get(
+  "/admin/store-managers",
+  verifyToken,
+  authorizeRoles("admin"),
+  getAllStoreManagers
+);
+
+// Admin: Activate or deactivate a store manager
+router.patch(
+  "/admin/store-managers/:id/status",
+  verifyToken,
+  authorizeRoles("admin"),
+  updateStoreManagerStatus
 );
 
 export default router;

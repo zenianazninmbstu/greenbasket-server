@@ -20,12 +20,9 @@ const router = Router();
 router.post("/register", register);
 router.post("/login", login);
 
-router.get("/me", verifyToken, (req, res) => {
-  res.json({
-    success: true,
-    user: res.locals.user,
-  });
-});
+router.get("/me", verifyToken, getMyProfile);
+
+router.patch("/me", verifyToken, updateMyProfile);
 
 router.get(
   "/admin-check",

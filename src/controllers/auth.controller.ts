@@ -54,6 +54,9 @@ export const register = async (req: Request, res: Response) => {
       password: hashedPassword,
       role: allowedRole,
     });
+    console.log("Database:", User.db.name);
+console.log("Collection:", User.collection.name);
+console.log("MongoDB Host:", User.db.host);
 
     const token = createToken(user._id.toString(), user.role);
 
@@ -66,6 +69,7 @@ export const register = async (req: Request, res: Response) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        profileImage: user.profileImage || "",
       },
     });
   } catch (error) {
@@ -92,8 +96,6 @@ export const login = async (req: Request, res: Response) => {
     const user = await User.findOne({
       email: String(email).trim().toLowerCase(),
     }).select("+password");
-
-
 
     if (!user) {
       return res.status(401).json({
@@ -132,6 +134,7 @@ export const login = async (req: Request, res: Response) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        profileImage: user.profileImage || "",
       },
     });
   } catch (error) {
@@ -143,7 +146,6 @@ export const login = async (req: Request, res: Response) => {
     });
   }
 };
-
 
 export const getAllStoreManagers = async (_req: Request, res: Response) => {
   try {
@@ -212,7 +214,6 @@ export const updateStoreManagerStatus = async (
   }
 };
 
-
 export const getMyProfile = async (_req: Request, res: Response) => {
   try {
     const user = await User.findById(res.locals.user.id).select("-password");
@@ -230,6 +231,7 @@ export const getMyProfile = async (_req: Request, res: Response) => {
     });
   } catch (error) {
     console.error("Get profile error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to load profile",
@@ -239,7 +241,7 @@ export const getMyProfile = async (_req: Request, res: Response) => {
 
 export const updateMyProfile = async (req: Request, res: Response) => {
   try {
-    const { name, email } = req.body;
+    const { name, email, profileImage } = req.body;
 
     if (
       typeof name !== "string" ||
@@ -253,7 +255,51 @@ export const updateMyProfile = async (req: Request, res: Response) => {
       });
     }
 
+    if (name.trim().length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Name cannot exceed 100 characters",
+      });
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address",
+      });
+    }
+
+    if (profileImage !== undefined && typeof profileImage !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid profile image",
+      });
+    }
+
+    if (typeof profileImage === "string" && profileImage.trim()) {
+      try {
+        const imageUrl = new URL(profileImage.trim());
+
+        if (
+          imageUrl.protocol !== "https:" ||
+          imageUrl.hostname !== "res.cloudinary.com"
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Please upload a valid profile image",
+          });
+        }
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid profile image URL",
+        });
+      }
+    }
 
     const existingUser = await User.findOne({
       email: normalizedEmail,
@@ -267,13 +313,23 @@ export const updateMyProfile = async (req: Request, res: Response) => {
       });
     }
 
+    const updateFields: {
+      name: string;
+      email: string;
+      profileImage?: string;
+    } = {
+      name: name.trim(),
+      email: normalizedEmail,
+    };
+
+    if (profileImage !== undefined) {
+      updateFields.profileImage = profileImage.trim();
+    }
+
     const updatedUser = await User.findByIdAndUpdate(
       res.locals.user.id,
       {
-        $set: {
-          name: name.trim(),
-          email: normalizedEmail,
-        },
+        $set: updateFields,
       },
       {
         new: true,
@@ -295,6 +351,7 @@ export const updateMyProfile = async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error("Update profile error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to update profile",

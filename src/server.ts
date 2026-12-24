@@ -8,6 +8,8 @@ import productRoutes from "./routes/product.routes";
 import orderRoutes from "./routes/order.routes";
 import adminRoutes from "./routes/admin.routes";
 import managerRoutes from "./routes/manager.routes";
+import uploadRoutes from "./routes/upload.routes";
+
 
 const app = express();
 
@@ -24,6 +26,7 @@ app.use("/api/products", productRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/manager", managerRoutes);
+app.use("/api/uploads", uploadRoutes);
 
 app.get("/", (_req, res) => {
   res.status(200).json({

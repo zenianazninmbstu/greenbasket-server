@@ -9,6 +9,7 @@ export interface IUser extends Document {
   password: string;
   role: UserRole;
   isBlocked: boolean;
+  storeName?: string;
 }
 
 const userSchema = new Schema<IUser>(
@@ -31,14 +32,19 @@ const userSchema = new Schema<IUser>(
       select: false,
     },
     role: {
-      type: String,
-      enum: ["customer", "store_manager", "admin"],
-      default: "customer",
-    },
-    isBlocked: {
-      type: Boolean,
-      default: false,
-    },
+  type: String,
+  enum: ["customer", "store_manager", "admin"],
+  default: "customer",
+},
+storeName: {
+  type: String,
+  trim: true,
+  default: "",
+},
+isBlocked: {
+  type: Boolean,
+  default: false,
+},
   },
   { timestamps: true }
 );

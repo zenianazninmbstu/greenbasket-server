@@ -5,6 +5,7 @@ import {
   login,
   getAllStoreManagers,
   updateStoreManagerStatus,
+  updateStoreManagerStore,
   getMyProfile,
   updateMyProfile,
 } from "../controllers/auth.controller";
@@ -52,6 +53,14 @@ router.patch(
   verifyToken,
   authorizeRoles("admin"),
   updateStoreManagerStatus
+);
+
+// Admin: Assign or update store name
+router.patch(
+  "/admin/store-managers/:id/store",
+  verifyToken,
+  authorizeRoles("admin"),
+  updateStoreManagerStore
 );
 
 // Admin: View own profile

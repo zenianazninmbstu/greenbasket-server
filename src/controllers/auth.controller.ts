@@ -302,3 +302,55 @@ export const updateMyProfile = async (req: Request, res: Response) => {
   }
 };
 
+// Admin: Assign or update store name for a store manager
+export const updateStoreManagerStore = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const { storeName } = req.body;
+
+    if (typeof storeName !== "string" || !storeName.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Store name is required",
+      });
+    }
+
+    const manager = await User.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        role: "store_manager",
+      },
+      {
+        $set: {
+          storeName: storeName.trim(),
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).select("-password");
+
+    if (!manager) {
+      return res.status(404).json({
+        success: false,
+        message: "Store manager not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Store name assigned successfully",
+      manager,
+    });
+  } catch (error) {
+    console.error("Assign store name error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to assign store name",
+    });
+  }
+};

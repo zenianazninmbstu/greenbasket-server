@@ -6,6 +6,7 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  getMyStoreProducts
 } from "../controllers/product.controller";
 import {
   verifyToken,
@@ -15,6 +16,12 @@ import {
 const router = Router();
 
 router.get("/", getProducts);
+router.get(
+  "/my-store",
+  verifyToken,
+  authorizeRoles("store_manager"),
+  getMyStoreProducts
+);
 router.get("/:id", getProductById);
 
 router.post(

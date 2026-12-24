@@ -177,3 +177,27 @@ export const deleteProduct = async (req: Request, res: Response) => {
     });
   }
 };
+
+export const getMyStoreProducts = async (
+  _req: Request,
+  res: Response
+) => {
+  try {
+    const products = await Product.find({
+      store: res.locals.user.id,
+      isActive: true,
+    }).sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      products,
+    });
+  } catch (error) {
+    console.error("Get manager products error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch your store products",
+    });
+  }
+};

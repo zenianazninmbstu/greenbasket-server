@@ -10,6 +10,7 @@ const connectDB = async (): Promise<void> => {
     }
 
     await mongoose.connect(mongoURI);
+    console.log("Connected Database:", mongoose.connection.name);
 
     console.log("MongoDB connected successfully");
   } catch (error) {

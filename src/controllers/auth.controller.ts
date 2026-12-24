@@ -93,6 +93,8 @@ export const login = async (req: Request, res: Response) => {
       email: String(email).trim().toLowerCase(),
     }).select("+password");
 
+
+
     if (!user) {
       return res.status(401).json({
         success: false,

@@ -65,3 +65,51 @@ export const getAdminStats = async (_req: Request, res: Response) => {
     });
   }
 };
+
+export const getAdminTransactions = async (req: Request, res: Response) => {
+  try {
+    const status = req.query.status as string | undefined;
+
+    const allowedStatuses = ["pending", "paid", "failed"];
+
+    if (status && status !== "all" && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payment status",
+      });
+    }
+
+    const filter: Record<string, unknown> = {};
+
+    if (status && status !== "all") {
+      filter.paymentStatus = status;
+    }
+
+    const orders = await Order.find(filter)
+      .populate("customer", "name email")
+      .sort({ createdAt: -1 });
+
+    const transactions = orders.map((order) => ({
+      orderNumber: order._id.toString(),
+      transactionId: "—",
+      customer: order.customer,
+      amount: order.total,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      createdAt: order.createdAt,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      total: transactions.length,
+      transactions,
+    });
+  } catch (error) {
+    console.error("Admin transactions error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load transactions",
+    });
+  }
+};

@@ -1,6 +1,8 @@
-
 import { Router } from "express";
-import { getAdminStats } from "../controllers/admin.controller";
+import {
+  getAdminStats,
+  getAdminTransactions,
+} from "../controllers/admin.controller";
 import {
   verifyToken,
   authorizeRoles,
@@ -13,6 +15,13 @@ router.get(
   verifyToken,
   authorizeRoles("admin"),
   getAdminStats
+);
+
+router.get(
+  "/transactions",
+  verifyToken,
+  authorizeRoles("admin"),
+  getAdminTransactions
 );
 
 export default router;

@@ -5,6 +5,8 @@ import {
   login,
   getAllStoreManagers,
   updateStoreManagerStatus,
+  getMyProfile,
+  updateMyProfile,
 } from "../controllers/auth.controller";
 
 import {
@@ -50,6 +52,22 @@ router.patch(
   verifyToken,
   authorizeRoles("admin"),
   updateStoreManagerStatus
+);
+
+// Admin: View own profile
+router.get(
+  "/admin/profile",
+  verifyToken,
+  authorizeRoles("admin"),
+  getMyProfile
+);
+
+// Admin: Update own profile
+router.patch(
+  "/admin/profile",
+  verifyToken,
+  authorizeRoles("admin"),
+  updateMyProfile
 );
 
 export default router;

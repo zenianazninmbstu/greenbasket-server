@@ -42,6 +42,9 @@ export interface IOrder extends Document {
   paymentMethod: PaymentMethod;
   paymentStatus: "pending" | "paid" | "failed";
   status: OrderStatus;
+  stripeSessionId?: string;
+  stripePaymentIntentId?: string;
+  paidAt?: Date;
 }
 
 const orderItemSchema = new Schema<IOrderItem>(
@@ -142,6 +145,18 @@ const orderSchema = new Schema<IOrder>(
       ],
       default: "pending",
     },
+    stripeSessionId: {
+      type: String,
+      default: null,
+    },
+    stripePaymentIntentId: {
+      type: String,
+      default: null,
+    },
+    paidAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );
@@ -149,6 +164,7 @@ const orderSchema = new Schema<IOrder>(
 orderSchema.index({ customer: 1, createdAt: -1 });
 orderSchema.index({ "items.store": 1, createdAt: -1 });
 orderSchema.index({ "storeOrders.store": 1, createdAt: -1 });
+orderSchema.index({ stripeSessionId: 1 }, { sparse: true });
 
 const Order =
   mongoose.models.Order || mongoose.model<IOrder>("Order", orderSchema);

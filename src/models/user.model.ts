@@ -10,6 +10,7 @@ export interface IUser extends Document {
   role: UserRole;
   isBlocked: boolean;
   storeName?: string;
+  profileImage?: string;
 }
 
 const userSchema = new Schema<IUser>(
@@ -41,6 +42,7 @@ storeName: {
   trim: true,
   default: "",
 },
+profileImage: { type: String, default: "" },
 isBlocked: {
   type: Boolean,
   default: false,

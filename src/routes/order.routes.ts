@@ -1,10 +1,10 @@
-
 import { Router } from "express";
 import {
   createOrder,
   getMyOrders,
   getAllOrders,
   updateOrderStatus,
+  cancelMyOrder,
 } from "../controllers/order.controller";
 import {
   verifyToken,
@@ -26,6 +26,13 @@ router.get(
   verifyToken,
   authorizeRoles("customer"),
   getMyOrders
+);
+
+router.patch(
+  "/my-orders/:id/cancel",
+  verifyToken,
+  authorizeRoles("customer"),
+  cancelMyOrder
 );
 
 // Store manager and admin routes

@@ -179,7 +179,10 @@ export const getMyOrders = async (req: Request, res: Response) => {
   try {
     const orders = await Order.find({
       customer: res.locals.user.id,
-    }).sort({ createdAt: -1 });
+    })
+      .populate("storeOrders.store", "name storeName")
+      .populate("items.store", "name storeName")
+      .sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
@@ -366,5 +369,71 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
       success: false,
       message: error.message || "Failed to update order status",
     });
+  }
+};
+export const cancelMyOrder = async (req: Request, res: Response) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const orderId = String(req.params.id);
+
+    if (!mongoose.Types.ObjectId.isValid(orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID",
+      });
+    }
+
+    let cancelledOrder: any;
+
+    await session.withTransaction(async () => {
+      const order = await Order.findOne({
+        _id: orderId,
+        customer: res.locals.user.id,
+      }).session(session);
+
+      if (!order) {
+        throw new Error("Order not found");
+      }
+
+      if (order.status !== "pending") {
+        throw new Error("Only pending orders can be cancelled");
+      }
+
+      if (order.paymentStatus === "paid") {
+        throw new Error("Paid orders cannot be cancelled directly");
+      }
+
+      for (const item of order.items) {
+        await Product.updateOne(
+          { _id: item.product },
+          { $inc: { stock: item.quantity } },
+          { session }
+        );
+      }
+
+      order.status = "cancelled";
+
+    order.storeOrders.forEach((storeOrder: IStoreOrder) => {
+  storeOrder.status = "cancelled";
+});
+
+      await order.save({ session });
+
+      cancelledOrder = order;
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Order cancelled successfully",
+      order: cancelledOrder,
+    });
+  } catch (error: any) {
+    return res.status(400).json({
+      success: false,
+      message: error.message || "Failed to cancel order",
+    });
+  } finally {
+    await session.endSession();
   }
 };

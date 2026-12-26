@@ -89,7 +89,9 @@ const gemini = await getGemini();
     });
 
     const answer = response.text;
-
+console.log("Gemini Finish Reason:", response.candidates?.[0]?.finishReason);
+console.log("Gemini Answer Length:", response.text?.length);
+console.log("Gemini Usage:", response.usageMetadata);
     if (!answer) {
       return res.status(502).json({
         success: false,

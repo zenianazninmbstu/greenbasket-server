@@ -343,3 +343,63 @@ export const handleStripeWebhook = async (
   }
 };
 
+
+export const verifyCheckoutSession = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const sessionId = req.query.session_id as string;
+    const customer = res.locals.user;
+
+    if (!sessionId) {
+      return res.status(400).json({
+        success: false,
+        message: "Checkout session ID is required",
+      });
+    }
+
+    const checkoutSession =
+      await stripe.checkout.sessions.retrieve(sessionId);
+
+    if (
+      checkoutSession.metadata?.customerId !==
+      customer.id.toString()
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to view this payment",
+      });
+    }
+
+    const order = await Order.findOne({
+      _id: checkoutSession.metadata?.orderId,
+      stripeSessionId: checkoutSession.id,
+      customer: customer.id,
+    });
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      paymentStatus: checkoutSession.payment_status,
+      orderStatus: order.status,
+      orderId: order._id,
+      total: order.total,
+    });
+  } catch (error) {
+    console.error("PAYMENT VERIFICATION ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to verify payment",
+    });
+  }
+};
+
+

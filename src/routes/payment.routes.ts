@@ -1,6 +1,9 @@
 
 import { Router } from "express";
-import { createCheckoutSession } from "../controllers/payment.controller";
+import {
+  createCheckoutSession,
+  verifyCheckoutSession,
+} from "../controllers/payment.controller";
 import {
   verifyToken,
   authorizeRoles,
@@ -13,6 +16,13 @@ router.post(
   verifyToken,
   authorizeRoles("customer"),
   createCheckoutSession
+);
+
+router.get(
+  "/verify-session",
+  verifyToken,
+  authorizeRoles("customer"),
+  verifyCheckoutSession
 );
 
 export default router;

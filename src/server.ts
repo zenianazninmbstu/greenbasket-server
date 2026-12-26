@@ -15,9 +15,24 @@ import { handleStripeWebhook } from "./controllers/payment.controller";
 
 const app = express();
 
+const allowedOrigins = [
+  "http://localhost:3000",
+  "https://greenbasket-client-omega.vercel.app",
+  "https://greenbasket-client-25x1hprbh-fit-log3.vercel.app",
+  ...(process.env.CLIENT_URL || "")
+    .split(",")
+    .map((url) => url.trim().replace(/\/$/, "")),
+];
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
     credentials: true,
   })
 );

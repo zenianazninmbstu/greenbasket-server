@@ -10,6 +10,7 @@ import adminRoutes from "./routes/admin.routes";
 import managerRoutes from "./routes/manager.routes";
 import uploadRoutes from "./routes/upload.routes";
 import paymentRoutes from "./routes/payment.routes";
+import { handleStripeWebhook } from "./controllers/payment.controller";
 
 
 const app = express();
@@ -19,6 +20,12 @@ app.use(
     origin: process.env.CLIENT_URL || "http://localhost:3000",
     credentials: true,
   })
+);
+
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json" }),
+  handleStripeWebhook
 );
 
 app.use(express.json());

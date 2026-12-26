@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import Order, { IOrderItem, OrderStatus } from "../models/order.model";
 import Product from "../models/product.model";
 import stripe from "../config/stripe";
+import Stripe from "stripe";
 
 const getStoreSubtotals = (items: IOrderItem[]) => {
   const totals = new Map<string, number>();
@@ -223,3 +224,122 @@ export const createCheckoutSession = async (
     });
   }
 };
+
+
+export const handleStripeWebhook = async (
+  req: Request,
+  res: Response
+) => {
+  const signature = req.headers["stripe-signature"];
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+  if (!signature || !webhookSecret) {
+    return res.status(400).send("Missing Stripe webhook signature or secret");
+  }
+
+  let event;
+
+  try {
+    event = stripe.webhooks.constructEvent(
+      req.body,
+      signature,
+      webhookSecret
+    );
+  } catch (error) {
+    console.error("STRIPE WEBHOOK SIGNATURE ERROR:", error);
+    return res.status(400).send("Invalid webhook signature");
+  }
+
+  try {
+    if (
+      event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded"
+    ) {
+      const checkoutSession = event.data.object as Stripe.Checkout.Session;
+
+      if (checkoutSession.payment_status !== "paid") {
+        return res.status(200).json({ received: true });
+      }
+
+      const orderId = checkoutSession.metadata?.orderId;
+
+      if (!orderId) {
+        return res.status(400).send("Order ID missing from metadata");
+      }
+
+      const paymentIntentId =
+        typeof checkoutSession.payment_intent === "string"
+          ? checkoutSession.payment_intent
+          : checkoutSession.payment_intent?.id || null;
+
+      await Order.findOneAndUpdate(
+        {
+          _id: orderId,
+          stripeSessionId: checkoutSession.id,
+          paymentStatus: "pending",
+          status: { $ne: "cancelled" },
+        },
+        {
+          $set: {
+            paymentStatus: "paid",
+            status: "confirmed",
+            stripePaymentIntentId: paymentIntentId,
+            paidAt: new Date(),
+            "storeOrders.$[].status": "confirmed",
+          },
+        }
+      );
+    }
+
+    if (event.type === "checkout.session.expired") {
+      const checkoutSession = event.data.object as Stripe.Checkout.Session;
+      const orderId = checkoutSession.metadata?.orderId;
+
+      if (orderId) {
+        const session = await mongoose.startSession();
+
+        try {
+          await session.withTransaction(async () => {
+            const order = await Order.findOne({
+              _id: orderId,
+              stripeSessionId: checkoutSession.id,
+              paymentStatus: "pending",
+              status: "pending",
+            }).session(session);
+
+            if (!order) return;
+
+            for (const item of order.items) {
+              await Product.updateOne(
+                { _id: item.product },
+                { $inc: { stock: item.quantity } },
+                { session }
+              );
+            }
+
+            order.paymentStatus = "failed";
+            order.status = "cancelled";
+
+           order.storeOrders.forEach((storeOrder: any) => {
+  storeOrder.status = "cancelled";
+});
+
+            await order.save({ session });
+          });
+        } finally {
+          await session.endSession();
+        }
+      }
+    }
+
+    return res.status(200).json({ received: true });
+  } catch (error) {
+    console.error("STRIPE WEBHOOK PROCESSING ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Webhook processing failed",
+    });
+  }
+};
+

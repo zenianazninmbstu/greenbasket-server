@@ -7,6 +7,7 @@ export interface IUser extends Document {
   name: string;
   email: string;
   password: string;
+  googleId?: string;
   role: UserRole;
   isBlocked: boolean;
   storeName?: string;
@@ -32,21 +33,29 @@ const userSchema = new Schema<IUser>(
       required: true,
       select: false,
     },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
     role: {
-  type: String,
-  enum: ["customer", "store_manager", "admin"],
-  default: "customer",
-},
-storeName: {
-  type: String,
-  trim: true,
-  default: "",
-},
-profileImage: { type: String, default: "" },
-isBlocked: {
-  type: Boolean,
-  default: false,
-},
+      type: String,
+      enum: ["customer", "store_manager", "admin"],
+      default: "customer",
+    },
+    storeName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    profileImage: {
+      type: String,
+      default: "",
+    },
+    isBlocked: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

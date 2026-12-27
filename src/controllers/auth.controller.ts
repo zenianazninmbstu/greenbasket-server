@@ -3,6 +3,8 @@ import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User, { UserRole } from "../models/user.model";
+import { OAuth2Client } from "google-auth-library";
+import { randomBytes } from "crypto";
 
 const createToken = (userId: string, role: UserRole): string => {
   const secret = process.env.JWT_SECRET;
@@ -408,6 +410,115 @@ export const updateStoreManagerStore = async (
     return res.status(500).json({
       success: false,
       message: "Failed to assign store name",
+    });
+  }
+};
+
+export const googleLogin = async (req: Request, res: Response) => {
+  try {
+    const { credential } = req.body;
+
+    if (!credential || typeof credential !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Google credential is required",
+      });
+    }
+
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+
+    if (!clientId) {
+      return res.status(500).json({
+        success: false,
+        message: "Google authentication is not configured",
+      });
+    }
+
+    const client = new OAuth2Client(clientId);
+
+    const ticket = await client.verifyIdToken({
+      idToken: credential,
+      audience: clientId,
+    });
+
+    const payload = ticket.getPayload();
+
+    if (
+      !payload ||
+      !payload.sub ||
+      !payload.email ||
+      payload.email_verified !== true
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid Google account",
+      });
+    }
+
+    const email = payload.email.toLowerCase();
+    const requestedRole =
+  req.body.role === "store_manager" ? "store_manager" : "customer";
+
+    let user = await User.findOne({
+      $or: [
+        { googleId: payload.sub },
+        { email },
+      ],
+    });
+
+    if (user) {
+      if (user.isBlocked) {
+        return res.status(403).json({
+          success: false,
+          message: "Your account has been blocked",
+        });
+      }
+
+      if (user.googleId && user.googleId !== payload.sub) {
+        return res.status(409).json({
+          success: false,
+          message: "This email is linked to another Google account",
+        });
+      }
+
+      if (!user.googleId) {
+        user.googleId = payload.sub;
+        await user.save();
+      }
+    } else {
+      const randomPassword = randomBytes(32).toString("hex");
+      const hashedPassword = await bcrypt.hash(randomPassword, 12);
+
+      user = await User.create({
+        name: payload.name || email.split("@")[0],
+        email,
+        password: hashedPassword,
+        googleId: payload.sub,
+        profileImage: payload.picture || "",
+        role: requestedRole,
+      });
+    }
+
+    const token = createToken(user._id.toString(), user.role);
+
+    return res.status(200).json({
+      success: true,
+      message: "Google authentication successful",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        profileImage: user.profileImage || "",
+      },
+    });
+  } catch (error) {
+    console.error("Google login error:", error);
+
+    return res.status(401).json({
+      success: false,
+      message: "Google authentication failed",
     });
   }
 };

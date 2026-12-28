@@ -14,6 +14,7 @@ import { handleStripeWebhook } from "./controllers/payment.controller";
 import aiRoutes from "./routes/ai.routes";
 import wishlistRoutes from "./routes/wishlist.routes";
 import couponRoutes from "./routes/coupon.routes";
+import reviewRoutes from "./routes/review.routes";
 
 
 const app = express();
@@ -57,6 +58,7 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/coupons", couponRoutes);
+app.use("/api/reviews", reviewRoutes);
 
 app.get("/", (_req, res) => {
   res.status(200).json({

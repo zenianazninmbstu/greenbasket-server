@@ -3,6 +3,8 @@ import { Request, Response } from "express";
 import mongoose from "mongoose";
 import Order, { IOrderItem, OrderStatus } from "../models/order.model";
 import Product from "../models/product.model";
+import Coupon from "../models/coupon.model";
+
 import stripe from "../config/stripe";
 import Stripe from "stripe";
 
@@ -33,6 +35,7 @@ export const createCheckoutSession = async (
       city,
       postalCode,
       notes,
+      couponCode,
     } = req.body;
 
     const customer = res.locals.user;
@@ -114,8 +117,71 @@ export const createCheckoutSession = async (
           })
         );
 
-        const deliveryFee = 60;
-        const total = subtotal + deliveryFee;
+       const deliveryFee = 60;
+let discountAmount = 0;
+let appliedCouponCode: string | undefined;
+
+if (couponCode?.trim()) {
+  const normalizedCode = couponCode.trim().toUpperCase();
+
+  const coupon = await Coupon.findOne({
+    code: normalizedCode,
+    isActive: true,
+  }).session(session);
+
+  if (!coupon) {
+    throw new Error("Invalid or inactive coupon code");
+  }
+
+  if (coupon.expiryDate && coupon.expiryDate < new Date()) {
+    throw new Error("This coupon has expired");
+  }
+
+  if (
+    coupon.usageLimit !== undefined &&
+    coupon.usedCount >= coupon.usageLimit
+  ) {
+    throw new Error("Coupon usage limit reached");
+  }
+
+  if (subtotal < coupon.minPurchase) {
+    throw new Error(
+      `Minimum purchase of ৳${coupon.minPurchase} required`
+    );
+  }
+
+  discountAmount =
+    coupon.discountType === "percentage"
+      ? (subtotal * coupon.discountValue) / 100
+      : coupon.discountValue;
+
+  if (coupon.maxDiscount !== undefined) {
+    discountAmount = Math.min(discountAmount, coupon.maxDiscount);
+  }
+
+  discountAmount = Math.min(
+    Math.round(discountAmount * 100) / 100,
+    subtotal
+  );
+
+  const updatedCoupon = await Coupon.findOneAndUpdate(
+    {
+      _id: coupon._id,
+      usedCount: coupon.usedCount,
+      isActive: true,
+    },
+    { $inc: { usedCount: 1 } },
+    { new: true, session }
+  );
+
+  if (!updatedCoupon) {
+    throw new Error("Coupon usage limit reached. Please try again.");
+  }
+
+  appliedCouponCode = normalizedCode;
+}
+
+const total = subtotal + deliveryFee - discountAmount;
 
         const orders = await Order.create(
           [
@@ -133,6 +199,8 @@ export const createCheckoutSession = async (
               status: "pending",
               subtotal,
               deliveryFee,
+              couponCode: appliedCouponCode,
+              discountAmount,
               total,
             },
           ],

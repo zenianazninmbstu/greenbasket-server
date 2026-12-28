@@ -12,6 +12,7 @@ import uploadRoutes from "./routes/upload.routes";
 import paymentRoutes from "./routes/payment.routes";
 import { handleStripeWebhook } from "./controllers/payment.controller";
 import aiRoutes from "./routes/ai.routes";
+import wishlistRoutes from "./routes/wishlist.routes";
 
 
 const app = express();
@@ -53,6 +54,7 @@ app.use("/api/manager", managerRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/ai", aiRoutes);
+app.use("/api/wishlist", wishlistRoutes);
 
 app.get("/", (_req, res) => {
   res.status(200).json({

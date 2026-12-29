@@ -23,10 +23,7 @@ export const getManagerStats = async (
       availableProducts,
       lowStockProducts,
       outOfStockProducts,
-      totalOrders,
-      pendingOrders,
-      completedOrders,
-      salesResult,
+      orderStats,
     ] = await Promise.all([
       Product.countDocuments(productFilter),
 
@@ -45,53 +42,81 @@ export const getManagerStats = async (
         stock: 0,
       }),
 
-      Order.countDocuments({
-        "items.store": managerId,
-      }),
-
-      Order.countDocuments({
-        storeOrders: {
-          $elemMatch: {
-            store: managerId,
-            status: "pending",
-          },
-        },
-      }),
-
-      Order.countDocuments({
-        storeOrders: {
-          $elemMatch: {
-            store: managerId,
-            status: "delivered",
-          },
-        },
-      }),
-
       Order.aggregate([
-        {
-          $match: {
-            storeOrders: {
-              $elemMatch: {
-                store: managerId,
-                status: "delivered",
-              },
-            },
-          },
-        },
-        { $unwind: "$items" },
         {
           $match: {
             "items.store": managerId,
           },
         },
         {
+          $project: {
+            status: {
+              $let: {
+                vars: {
+                  storeOrder: {
+                    $arrayElemAt: [
+                      {
+                        $filter: {
+                          input: "$storeOrders",
+                          as: "entry",
+                          cond: {
+                            $eq: ["$$entry.store", managerId],
+                          },
+                        },
+                      },
+                      0,
+                    ],
+                  },
+                },
+                in: {
+                  $ifNull: ["$$storeOrder.status", "$status"],
+                },
+              },
+            },
+            items: {
+              $filter: {
+                input: "$items",
+                as: "item",
+                cond: {
+                  $eq: ["$$item.store", managerId],
+                },
+              },
+            },
+          },
+        },
+        {
           $group: {
             _id: null,
+            totalOrders: { $sum: 1 },
+            pendingOrders: {
+              $sum: {
+                $cond: [{ $eq: ["$status", "pending"] }, 1, 0],
+              },
+            },
+            completedOrders: {
+              $sum: {
+                $cond: [{ $eq: ["$status", "delivered"] }, 1, 0],
+              },
+            },
             totalSales: {
               $sum: {
-                $multiply: [
-                  "$items.price",
-                  "$items.quantity",
+                $cond: [
+                  { $eq: ["$status", "delivered"] },
+                  {
+                    $sum: {
+                      $map: {
+                        input: "$items",
+                        as: "item",
+                        in: {
+                          $multiply: [
+                            "$$item.price",
+                            "$$item.quantity",
+                          ],
+                        },
+                      },
+                    },
+                  },
+                  0,
                 ],
               },
             },
@@ -100,6 +125,13 @@ export const getManagerStats = async (
       ]),
     ]);
 
+    const stats = orderStats[0] || {
+      totalOrders: 0,
+      pendingOrders: 0,
+      completedOrders: 0,
+      totalSales: 0,
+    };
+
     return res.status(200).json({
       success: true,
       stats: {
@@ -107,10 +139,10 @@ export const getManagerStats = async (
         availableProducts,
         lowStockProducts,
         outOfStockProducts,
-        totalOrders,
-        pendingOrders,
-        completedOrders,
-        totalSales: salesResult[0]?.totalSales || 0,
+        totalOrders: stats.totalOrders,
+        pendingOrders: stats.pendingOrders,
+        completedOrders: stats.completedOrders,
+        totalSales: stats.totalSales,
       },
     });
   } catch (error) {

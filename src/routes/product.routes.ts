@@ -6,7 +6,8 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
-  getMyStoreProducts
+  getMyStoreProducts,
+  getAdminProducts
 } from "../controllers/product.controller";
 import {
   verifyToken,
@@ -21,6 +22,13 @@ router.get(
   verifyToken,
   authorizeRoles("store_manager"),
   getMyStoreProducts
+);
+
+router.get(
+  "/admin/all",
+  verifyToken,
+  authorizeRoles("admin"),
+  getAdminProducts
 );
 router.get("/:id", getProductById);
 

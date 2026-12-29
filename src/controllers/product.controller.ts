@@ -118,11 +118,13 @@ export const createProduct = async (req: Request, res: Response) => {
 
 export const updateProduct = async (req: Request, res: Response) => {
   try {
+    const filter =
+      res.locals.user.role === "admin"
+        ? { _id: req.params.id }
+        : { _id: req.params.id, store: res.locals.user.id };
+
     const product = await Product.findOneAndUpdate(
-      {
-        _id: req.params.id,
-        store: res.locals.user.id,
-      },
+      filter,
       { $set: req.body },
       { new: true, runValidators: true }
     );
@@ -150,11 +152,13 @@ export const updateProduct = async (req: Request, res: Response) => {
 
 export const deleteProduct = async (req: Request, res: Response) => {
   try {
+    const filter =
+      res.locals.user.role === "admin"
+        ? { _id: req.params.id }
+        : { _id: req.params.id, store: res.locals.user.id };
+
     const product = await Product.findOneAndUpdate(
-      {
-        _id: req.params.id,
-        store: res.locals.user.id,
-      },
+      filter,
       { isActive: false },
       { new: true }
     );
@@ -198,6 +202,29 @@ export const getMyStoreProducts = async (
     return res.status(500).json({
       success: false,
       message: "Failed to fetch your store products",
+    });
+  }
+};
+
+export const getAdminProducts = async (
+  _req: Request,
+  res: Response
+) => {
+  try {
+    const products = await Product.find()
+      .populate("store", "name email storeName")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      products,
+    });
+  } catch (error) {
+    console.error("Get admin products error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch all products",
     });
   }
 };

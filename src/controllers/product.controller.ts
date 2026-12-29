@@ -157,11 +157,7 @@ export const deleteProduct = async (req: Request, res: Response) => {
         ? { _id: req.params.id }
         : { _id: req.params.id, store: res.locals.user.id };
 
-    const product = await Product.findOneAndUpdate(
-      filter,
-      { isActive: false },
-      { new: true }
-    );
+    const product = await Product.findOneAndDelete(filter);
 
     if (!product) {
       return res.status(404).json({
@@ -170,11 +166,13 @@ export const deleteProduct = async (req: Request, res: Response) => {
       });
     }
 
-    return res.json({
+    return res.status(200).json({
       success: true,
-      message: "Product deleted successfully",
+      message: "Product permanently deleted",
     });
-  } catch {
+  } catch (error) {
+    console.error("Delete product error:", error);
+
     return res.status(400).json({
       success: false,
       message: "Invalid product ID",

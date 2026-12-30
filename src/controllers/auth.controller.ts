@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import User, { UserRole } from "../models/user.model";
 import { OAuth2Client } from "google-auth-library";
 import { randomBytes } from "crypto";
+import mongoose from "mongoose";
 
 const createToken = (userId: string, role: UserRole): string => {
   const secret = process.env.JWT_SECRET;
@@ -522,6 +523,86 @@ export const googleLogin = async (req: Request, res: Response) => {
     return res.status(401).json({
       success: false,
       message: "Google authentication failed",
+    });
+  }
+};
+
+// Admin: Get all customers and store managers
+export const getAllUsers = async (_req: Request, res: Response) => {
+  try {
+    const users = await User.find({
+      role: { $in: ["customer", "store_manager"] },
+    })
+      .select("-password")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      total: users.length,
+      users,
+    });
+  } catch (error) {
+    console.error("Get all users error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch users",
+    });
+  }
+};
+
+// Admin: Activate or deactivate a customer or store manager
+export const updateUserStatus = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const { isBlocked } = req.body;
+    const userId = String(req.params.id);
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user ID",
+      });
+    }
+
+    if (typeof isBlocked !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "A valid account status is required",
+      });
+    }
+
+    const user = await User.findOneAndUpdate(
+      {
+        _id: userId,
+        role: { $in: ["customer", "store_manager"] },
+      },
+      { $set: { isBlocked } },
+      { new: true, runValidators: true }
+    ).select("-password");
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer or store manager not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: isBlocked
+        ? "User account deactivated successfully"
+        : "User account activated successfully",
+      user,
+    });
+  } catch (error) {
+    console.error("Update user status error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update user status",
     });
   }
 };

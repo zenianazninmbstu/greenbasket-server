@@ -3,12 +3,14 @@ import { Router } from "express";
 import {
   register,
   login,
-   googleLogin,
+  googleLogin,
   getAllStoreManagers,
   updateStoreManagerStatus,
   updateStoreManagerStore,
   getMyProfile,
   updateMyProfile,
+  getAllUsers,
+  updateUserStatus,
 } from "../controllers/auth.controller";
 
 import {
@@ -36,6 +38,22 @@ router.get(
       message: "Admin access granted",
     });
   }
+);
+
+// Admin: Get all customers and store managers
+router.get(
+  "/admin/users",
+  verifyToken,
+  authorizeRoles("admin"),
+  getAllUsers
+);
+
+// Admin: Activate or deactivate a customer or store manager
+router.patch(
+  "/admin/users/:id/status",
+  verifyToken,
+  authorizeRoles("admin"),
+  updateUserStatus
 );
 
 // Admin: Get all store managers

@@ -340,6 +340,7 @@ export const getAllOrders = async (req: Request, res: Response) => {
 
 
 
+
 export const updateOrderStatus = async (req: Request, res: Response) => {
   try {
     const { status } = req.body;
@@ -422,6 +423,16 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
       );
     }
 
+    // Mark Cash on Delivery payment as paid after successful delivery.
+    if (
+      order.paymentMethod === "cash_on_delivery" &&
+      order.status === "delivered" &&
+      order.paymentStatus !== "paid"
+    ) {
+      order.paymentStatus = "paid";
+      order.paidAt = new Date();
+    }
+
     await order.save();
 
     return res.status(200).json({
@@ -438,6 +449,7 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
     });
   }
 };
+
 export const cancelMyOrder = async (req: Request, res: Response) => {
   const session = await mongoose.startSession();
 

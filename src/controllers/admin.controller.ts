@@ -20,7 +20,10 @@ export const getAdminStats = async (_req: Request, res: Response) => {
 
       User.countDocuments({ role: "store_manager" }),
 
-      Product.distinct("store").then((stores) => stores.length),
+      User.countDocuments({
+        role: "store_manager",
+        storeName: { $exists: true, $nin: [null, ""] },
+      }),
 
       Product.countDocuments(),
 
@@ -31,7 +34,11 @@ export const getAdminStats = async (_req: Request, res: Response) => {
       Order.countDocuments({ status: "delivered" }),
 
       Order.aggregate([
-        { $match: { paymentStatus: "paid" } },
+        {
+          $match: {
+            paymentStatus: "paid",
+          },
+        },
         {
           $group: {
             _id: null,
@@ -66,7 +73,10 @@ export const getAdminStats = async (_req: Request, res: Response) => {
   }
 };
 
-export const getAdminTransactions = async (req: Request, res: Response) => {
+export const getAdminTransactions = async (
+  req: Request,
+  res: Response
+) => {
   try {
     const status = req.query.status as string | undefined;
 
@@ -91,7 +101,7 @@ export const getAdminTransactions = async (req: Request, res: Response) => {
 
     const transactions = orders.map((order) => ({
       orderNumber: order._id.toString(),
-      transactionId: "—",
+      transactionId: order.stripePaymentIntentId || "—",
       customer: order.customer,
       amount: order.total,
       paymentMethod: order.paymentMethod,

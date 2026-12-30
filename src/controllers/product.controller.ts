@@ -25,7 +25,10 @@ export const getProducts = async (req: Request, res: Response) => {
       filter.$text = { $search: String(search) };
     }
 
-    let query = Product.find(filter);
+    let query = Product.find(filter).populate(
+  "store",
+  "name storeName"
+);
 
     if (sort === "price-low") query = query.sort({ price: 1 });
     else if (sort === "price-high") query = query.sort({ price: -1 });
@@ -56,12 +59,13 @@ export const getProducts = async (req: Request, res: Response) => {
   }
 };
 
+
 export const getProductById = async (req: Request, res: Response) => {
   try {
     const product = await Product.findOne({
       _id: req.params.id,
       isActive: true,
-    });
+    }).populate("store", "name storeName");
 
     if (!product) {
       return res.status(404).json({
@@ -78,6 +82,7 @@ export const getProductById = async (req: Request, res: Response) => {
     });
   }
 };
+
 
 export const createProduct = async (req: Request, res: Response) => {
   try {

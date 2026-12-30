@@ -18,7 +18,8 @@ const createToken = (userId: string, role: UserRole): string => {
 
 export const register = async (req: Request, res: Response) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role, profileImage } = req.body;
+    
 
     if (!name || !email || !password) {
       return res.status(400).json({
@@ -50,12 +51,14 @@ export const register = async (req: Request, res: Response) => {
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    const user = await User.create({
-      name,
-      email: normalizedEmail,
-      password: hashedPassword,
-      role: allowedRole,
-    });
+ const user = await User.create({
+  name: name.trim(),
+  email: normalizedEmail,
+  password: hashedPassword,
+  role: allowedRole,
+  profileImage:
+    typeof profileImage === "string" ? profileImage.trim() : "",
+});
     console.log("Database:", User.db.name);
 console.log("Collection:", User.collection.name);
 console.log("MongoDB Host:", User.db.host);
@@ -243,7 +246,7 @@ export const getMyProfile = async (_req: Request, res: Response) => {
 
 export const updateMyProfile = async (req: Request, res: Response) => {
   try {
-    const { name, email, profileImage } = req.body;
+    const { name, email, password, role, profileImage } = req.body;
 
     if (
       typeof name !== "string" ||

@@ -179,6 +179,7 @@ ${message.trim()}
 
     console.error("Gemini Assistant Error:", apiError.message || error);
     console.error("Gemini Error Status:", errorStatus);
+    console.error("FULL GEMINI ERROR:", JSON.stringify(error, Object.getOwnPropertyNames(error)));
 
     if (errorStatus === 429) {
       return res.status(429).json({

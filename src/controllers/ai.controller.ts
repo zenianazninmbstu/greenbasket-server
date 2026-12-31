@@ -7,7 +7,7 @@ let catalogueCache: any[] | null = null;
 let catalogueCacheTime = 0;
 
 const CACHE_DURATION = 30 * 1000;
-const AI_TIMEOUT = 25000;
+const AI_TIMEOUT = 55000;
 
 const getProductCatalogue = async () => {
   const now = Date.now();

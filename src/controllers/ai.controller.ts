@@ -31,8 +31,8 @@ export const chatWithAssistant = async (
     })
       .select("name description category price originalPrice stock unit store")
       .populate("store", "name storeName")
-      .limit(100)
-      .lean();
+      .limit(30)
+.lean();
 
     const catalogue = products.map((product: any) => ({
       name: product.name,
@@ -107,6 +107,8 @@ console.log("Gemini Usage:", response.usageMetadata);
     const apiError = error as { status?: number };
 
     console.error("Gemini Assistant Error:", error);
+    console.error("Gemini Error Status:", apiError.status);
+console.error("Gemini Error Message:", error);
 
     if (apiError.status === 429) {
       return res.status(429).json({

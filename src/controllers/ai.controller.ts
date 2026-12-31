@@ -84,7 +84,7 @@ const gemini = await getGemini();
       contents: prompt,
       config: {
         temperature: 0.7,
-        maxOutputTokens: 800,
+        maxOutputTokens: 1500,
       },
     });
 

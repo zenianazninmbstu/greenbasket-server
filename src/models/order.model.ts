@@ -5,6 +5,8 @@ export type OrderStatus =
   | "pending"
   | "confirmed"
   | "processing"
+  | "ready_for_delivery"
+  | "out_for_delivery"
   | "shipped"
   | "delivered"
   | "cancelled";
@@ -49,6 +51,17 @@ export interface IOrder extends Document {
   paidAt?: Date;
 }
 
+const ORDER_STATUSES = [
+  "pending",
+  "confirmed",
+  "processing",
+  "ready_for_delivery",
+  "out_for_delivery",
+  "shipped",
+  "delivered",
+  "cancelled",
+] as const;
+
 const orderItemSchema = new Schema<IOrderItem>(
   {
     product: {
@@ -79,14 +92,7 @@ const storeOrderSchema = new Schema<IStoreOrder>(
     },
     status: {
       type: String,
-      enum: [
-        "pending",
-        "confirmed",
-        "processing",
-        "shipped",
-        "delivered",
-        "cancelled",
-      ],
+      enum: ORDER_STATUSES,
       default: "pending",
     },
     subtotal: {
@@ -148,14 +154,7 @@ const orderSchema = new Schema<IOrder>(
     },
     status: {
       type: String,
-      enum: [
-        "pending",
-        "confirmed",
-        "processing",
-        "shipped",
-        "delivered",
-        "cancelled",
-      ],
+      enum: ORDER_STATUSES,
       default: "pending",
     },
     stripeSessionId: {

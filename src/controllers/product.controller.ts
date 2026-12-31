@@ -192,7 +192,6 @@ export const getMyStoreProducts = async (
   try {
     const products = await Product.find({
       store: res.locals.user.id,
-      isActive: true,
     }).sort({ createdAt: -1 });
 
     return res.status(200).json({

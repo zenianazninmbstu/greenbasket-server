@@ -31,13 +31,32 @@ const getOverallStatus = (statuses: OrderStatus[]): OrderStatus => {
     return "cancelled";
   }
 
-  if (statuses.includes("shipped")) return "shipped";
-  if (statuses.includes("processing")) return "processing";
-  if (statuses.includes("confirmed")) return "confirmed";
+  if (statuses.includes("out_for_delivery")) {
+    return "out_for_delivery";
+  }
 
-  return "pending";
+  if (statuses.includes("ready_for_delivery")) {
+    return "ready_for_delivery";
+  }
+
+  if (statuses.includes("shipped")) {
+    return "shipped";
+  }
+
+  if (statuses.includes("processing")) {
+    return "processing";
+  }
+
+  if (statuses.includes("confirmed")) {
+    return "confirmed";
+  }
+
+  if (statuses.includes("pending")) {
+    return "pending";
+  }
+
+  return "cancelled";
 };
-
 export const createOrder = async (req: Request, res: Response) => {
   try {
    const {
@@ -347,14 +366,16 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
     const user = res.locals.user;
     const managerId = user.id;
 
-    const allowedStatuses: OrderStatus[] = [
-      "confirmed",
-      "processing",
-      "shipped",
-      "delivered",
-      "cancelled",
-    ];
-
+  const allowedStatuses: OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "processing",
+  "ready_for_delivery",
+  "out_for_delivery",
+  "shipped",
+  "delivered",
+  "cancelled",
+];
     if (!allowedStatuses.includes(status)) {
       return res.status(400).json({
         success: false,

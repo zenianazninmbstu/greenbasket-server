@@ -23,9 +23,11 @@ const allowedOrigins = [
   "http://localhost:3000",
   "https://greenbasket-client-omega.vercel.app",
   "https://greenbasket-client-25x1hprbh-fit-log3.vercel.app",
+  "https://greenbasket-client-4fdlzp2ya-fit-log3.vercel.app",
   ...(process.env.CLIENT_URL || "")
     .split(",")
-    .map((url) => url.trim().replace(/\/$/, "")),
+    .map((url) => url.trim().replace(/\/$/, ""))
+    .filter(Boolean),
 ];
 
 app.use(
